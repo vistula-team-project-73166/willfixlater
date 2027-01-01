@@ -1,4 +1,3 @@
-[README.md](https://github.com/user-attachments/files/37085769/README.md)
 # Equipment lending
 
 Tracks shared equipment and who has borrowed it. Users add, edit and delete items, lend them and mark them returned.
