@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Equipment lending</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; color: #17212b; }
+  input, button { font: inherit; padding: .4rem .6rem; }
+  li { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .6rem 0; border-bottom: 1px solid #ccd5dd; }
+  ul { padding: 0; } li span { flex: 1; } .out { color: #a33b00; }
+</style>
+</head>
+<body>
+<h1>Equipment lending</h1>
+<form id="add">
+  <input name="name" placeholder="Item name" maxlength="100" required>
+  <input name="category" placeholder="Category" maxlength="50" required>
+  <button>Add item</button>
+</form>
+<p id="message" role="alert"></p>
+<ul id="list"></ul>
+<script>
+const list = document.getElementById('list');
+const message = document.getElementById('message');
+
+async function api(path, method = 'GET', body) {
+  const res = await fetch('/api/items' + path, {
+    method,
+    headers: { 'Content-Type': 'application/json' },
+    body: body && JSON.stringify(body)
+  });
+  message.textContent = res.ok ? '' : 'Request failed (' + res.status + '). Check the input and reload.';
+  if (!res.ok) throw new Error(res.status);
+  return res.status === 204 ? null : res.json();
+}
+
+function button(label, action) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  b.onclick = async () => { await action(); await load(); };
+  return b;
+}
+
+async function load() {
+  const items = await api('');
+  list.replaceChildren(...items.map(item => {
+    const li = document.createElement('li');
+    const text = document.createElement('span'); // textContent prevents HTML injection
+    text.textContent = item.name + ' (' + item.category + '), ' +
+      (item.borrower ? 'borrowed by ' + item.borrower : 'available');
+    if (item.borrower) text.className = 'out';
+    li.append(text,
+      item.borrower
+        ? button('Return', () => api('/' + item.id + '/return', 'POST'))
+        : button('Borrow', async () => {
+            const borrower = prompt('Who is borrowing it?');
+            if (borrower) await api('/' + item.id + '/borrow', 'POST', { borrower });
+          }),
+      button('Edit', async () => {
+        const name = prompt('Name', item.name);
+        const category = name && prompt('Category', item.category);
+        if (category) await api('/' + item.id, 'PUT', { name, category });
+      }),
+      button('Delete', async () => {
+        if (confirm('Delete ' + item.name + '?')) await api('/' + item.id, 'DELETE');
+      }));
+    return li;
+  }));
+}
+
+document.getElementById('add').onsubmit = async e => {
+  e.preventDefault();
+  await api('', 'POST', Object.fromEntries(new FormData(e.target)));
+  e.target.reset();
+  await load();
+};
+load();
+</script>
+</body>
+</html>
